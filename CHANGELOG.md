@@ -13,6 +13,8 @@ Everything below was added **after** commit `f522158`
   and a *Remove detected outliers (n)* button. Legend title is "Group".
 - **Venn of detected proteins:** region extraction (unique / common / discordant proteins) and a 3-sheet Excel download.
   The Venn functions no longer write PNG files to a temp folder unless a file name is given.
+- **Sparse sample columns are no longer dropped on import:** in Excel/CSV files where missing values are written as the text
+  "NaN", a sample column with more than half of its values missing was mistaken for a text (gene-name) column and left out.
 - Uploading new files no longer crashes the Sample-info tab (stale `group_vars`).
 
 ## Normalization

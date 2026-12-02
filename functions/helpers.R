@@ -115,6 +115,9 @@ csv_data_uri <- function(df) {
 is_text_col <- function(v) {
   v <- clean_cell(v); v <- v[!is.na(v) & nzchar(v) & !startsWith(v, "#!") & !(v %in% c("T", "E", "N", "C", "M"))]
   if (!length(v)) return(FALSE)
+  # "NaN" / "NA" / "nan" / "#N/A" cells are missing values, not text (as.numeric("NaN") is NaN, which is.na() flags)
+  v <- v[!(tolower(v) %in% c("nan", "na", "n/a", "#n/a", "null", "inf", "-inf"))]
+  if (!length(v)) return(FALSE)          # only missing values: a numeric column
   mean(is.na(suppressWarnings(as.numeric(v)))) > 0.5
 }
 
