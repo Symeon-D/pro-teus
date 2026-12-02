@@ -121,20 +121,6 @@ common <- reactive({
   cs
 })
 
-output$excl_pick_ui <- renderUI({
-  am <- all_matched(); ex <- excluded()
-  selectizeInput("excl_pick", NULL, multiple = TRUE, width = "100%",
-                 choices = setNames(am, ifelse(am %in% ex, paste0(am, "  (removed)"), am)),
-                 options = list(placeholder = "choose samples...", plugins = list("remove_button")))
-})
-observeEvent(input$excl_add, {
-  pk <- input$excl_pick; req(length(pk))
-  excluded(union(excluded(), pk))
-})
-observeEvent(input$excl_restore, {
-  pk <- input$excl_pick; req(length(pk))
-  excluded(setdiff(excluded(), pk))
-})
 observeEvent(input$excl_restore_all, excluded(character(0)))
 output$excl_status <- renderUI({
   ex <- excluded()
@@ -180,7 +166,20 @@ group_colors_all <- reactive({
 })
 
 # ---------------- pipeline state ----------------
-raw_aligned <- reactive(expr_raw()[, common(), drop = FALSE])
+# proteins hidden by the user (eye icon in the expression table, e.g. contaminants such as con_KERATIN02).
+# They stay in the table (faded) but every downstream stage starts without them. Kept with the key of the file they belong to,
+# so a new file / log2 change discards them.
+excl_prot_rv <- reactiveVal(list(src = NULL, names = character(0)))
+excl_prot <- reactive({
+  s <- excl_prot_rv()
+  if (identical(s$src, stage_key(expr_base()))) s$names else character(0)
+})
+raw_aligned <- reactive({
+  m <- expr_raw()[, common(), drop = FALSE]
+  m <- m[!(rownames(m) %in% excl_prot()), , drop = FALSE]
+  validate(need(nrow(m) > 1, "Fewer than two proteins are left: restore some proteins in the 'Expression data' tab."))
+  m
+})
 filt_rv <- reactiveVal(NULL); norm_rv <- reactiveVal(NULL); imp_rv <- reactiveVal(NULL)
 norm_label <- reactiveVal(NULL); imp_label <- reactiveVal(NULL); filter_msg <- reactiveVal("")
 norm_skip_msg <- reactiveVal(character(0))       # "Normalization skipped: ..." shown in the status bar
@@ -209,6 +208,9 @@ status_ui <- renderUI({
     if (length(excluded()))
       tags$span(class = "label label-warning", style = "margin-left:4px; font-size:12px;",
                 sprintf("%d sample(s) removed", length(excluded()))),
+    if (length(excl_prot()))
+      tags$span(class = "label label-warning", style = "margin-left:4px; font-size:12px;",
+                sprintf("%d protein(s) hidden", length(excl_prot()))),
     if (length(norm_skip_msg()))
       tags$span(class = "label label-danger", style = "margin-left:4px; font-size:12px;", norm_skip_msg()),
     tags$small(style = "color:#777; margin-left:8px;", "Downstream tabs use the latest stage."))
@@ -487,27 +489,70 @@ header_rename_js <- function(id) sprintf(
    });
    cont.on('keydown', 'thead th', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });", id)
 
-expr_df <- function(m) { d <- data.frame(rownames(m), m, check.names = FALSE, stringsAsFactors = FALSE); names(d)[1] <- id_label(); d }
+# first column = eye icon (click: hide / use the row), then the data. The icons are refreshed in the browser
+# (message "excl_icons"), so it also works while a search filter or another page is active.
+excl_icon_html <- function(hidden, what)
+  ifelse(hidden,
+         sprintf('<i class="fa fa-eye-slash excl-ico excl-on" title="Hidden from the analysis - click to use this %s again"></i>', what),
+         sprintf('<i class="fa fa-eye excl-ico" title="Click to hide this %s from the analysis"></i>', what))
+excl_click_js <- function(id) sprintf("
+  var cont = $(table.table().container());
+  cont.on('click', 'tbody td:first-child', function() {
+    var idx = table.row($(this).closest('tr')).index(); if (idx === undefined) return;
+    Shiny.setInputValue('%s_excl', {row: idx + 1, t: Date.now()}, {priority: 'event'});
+  });
+  function lock() { cont.find('thead th:first-child').attr('contenteditable', 'false').css({cursor: 'default'}); }
+  lock(); table.on('draw.dt', lock);", id)
+excl_row_cb <- DT::JS("function(row, data) { $(row).toggleClass('row-excl', String(data[0]).indexOf('excl-on') > -1); }")
+send_icons <- function(id, hidden, what)
+  session$sendCustomMessage("excl_icons", list(id = id, html = as.list(excl_icon_html(hidden, what))))
+
+expr_df <- function(m) {
+  d <- data.frame(excl_icon_html(rownames(m) %in% isolate(excl_prot()), "protein"), rownames(m), m,
+                  check.names = FALSE, stringsAsFactors = FALSE)
+  names(d)[1:2] <- c(" ", id_label()); d
+}
 
 output$expr_dt <- DT::renderDT({
   expr_hdr(); expr_base()
   m <- isolate(expr_raw()); req(m)
   d <- expr_df(m)
-  DT::datatable(d, rownames = FALSE, selection = "none", editable = list(target = "cell"),
-                class = "compact stripe nowrap", callback = DT::JS(header_rename_js("expr_dt")),
+  DT::datatable(d, rownames = FALSE, selection = "none", escape = -1,
+                editable = list(target = "cell", disable = list(columns = 0)),
+                class = "compact stripe nowrap", callback = DT::JS(paste(header_rename_js("expr_dt"), excl_click_js("expr_dt"), sep = "\n")),
                 options = list(scrollX = TRUE, scrollY = "52vh", pageLength = 50, ordering = FALSE,   # headers are editable, so no sorting
-                               lengthMenu = c(25, 50, 100, 500), deferRender = TRUE)) %>%
-    DT::formatRound(columns = seq_len(ncol(d))[-1], digits = 3)
-})
+                               lengthMenu = c(25, 50, 100, 500), deferRender = TRUE, rowCallback = excl_row_cb)) %>%
+    DT::formatRound(columns = seq_len(ncol(d))[-(1:2)], digits = 3)
+}, server = FALSE)     # client-side table: the icons are changed in the browser, a server-side redraw would undo them
 proxy_expr <- DT::dataTableProxy("expr_dt")
+
+observeEvent(input$expr_dt_excl, {
+  m <- expr_raw(); nm <- rownames(m)[input$expr_dt_excl$row]; req(length(nm) == 1, !is.na(nm))
+  ex <- excl_prot(); ex <- if (nm %in% ex) setdiff(ex, nm) else union(ex, nm)
+  excl_prot_rv(list(src = stage_key(expr_base()), names = ex))
+})
+observeEvent(input$excl_prot_restore, excl_prot_rv(list(src = stage_key(expr_base()), names = character(0))))
+observe({                     # keep the icons / faded rows in step with the hidden set
+  ex <- excl_prot(); m <- isolate(tryCatch(expr_raw(), error = function(e) NULL)); req(m)
+  send_icons("expr_dt", rownames(m) %in% ex, "protein")
+})
+output$excl_prot_ui <- renderUI({
+  n <- length(excl_prot()); req(n > 0)
+  div(class = "alert alert-warning", style = "padding:6px; font-size:12px;",
+      sprintf("%d protein(s) hidden from the analysis (faded rows). ", n),
+      actionButton("excl_prot_restore", "Use all proteins again", class = "btn-xs"))
+})
 
 observeEvent(input$expr_dt_cell_edit, {
   info <- input$expr_dt_cell_edit; m <- expr_raw()
   for (k in seq_len(nrow(info))) {
-    r <- info$row[k]; j <- info$col[k] + 1; v <- trimws(as.character(info$value[k]))
+    r <- info$row[k]; j <- info$col[k]; v <- trimws(as.character(info$value[k]))     # column 0 is the eye icon
     if (j == 1) {                                             # gene / protein name
       if (!nzchar(v) || v %in% rownames(m)[-r]) showNotification("Names must be non-empty and unique.", type = "warning")
-      else rownames(m)[r] <- v
+      else {
+        old <- rownames(m)[r]; rownames(m)[r] <- v
+        if (old %in% excl_prot()) excl_prot_rv(list(src = stage_key(expr_base()), names = c(setdiff(excl_prot(), old), v)))
+      }
     } else {
       x <- if (!nzchar(v) || tolower(v) %in% c("na", "nan")) NA_real_ else suppressWarnings(as.numeric(v))
       if (is.na(x) && nzchar(v) && !tolower(v) %in% c("na", "nan")) showNotification("Please enter a number (or leave empty for NA).", type = "warning")
@@ -518,8 +563,9 @@ observeEvent(input$expr_dt_cell_edit, {
   DT::replaceData(proxy_expr, expr_df(m), resetPaging = FALSE, rownames = FALSE)
 })
 observeEvent(input$expr_dt_colrename, {
-  a <- input$expr_dt_colrename; m <- expr_raw(); j <- a$col + 1; nm <- a$name
-  if (j == 1) { id_label(nm) }
+  a <- input$expr_dt_colrename; m <- expr_raw(); j <- a$col; nm <- a$name      # column 0 is the eye icon
+  if (j == 0) { }
+  else if (j == 1) { id_label(nm) }
   else {
     cn <- colnames(m)
     if (nm %in% cn[-(j - 1)]) return(showNotification("That column name is already used.", type = "warning"))
@@ -529,24 +575,49 @@ observeEvent(input$expr_dt_colrename, {
   expr_hdr(expr_hdr() + 1)
 })
 
+# sample info: same eye icon; the sample names are read from the sample-name column
+meta_sample_names <- function(d) {
+  sc <- isolate(input$sample_col); if (is.null(sc) || !sc %in% names(d)) sc <- names(d)[1]
+  as.character(d[[sc]])
+}
+meta_df <- function(d) {
+  out <- data.frame(excl_icon_html(meta_sample_names(d) %in% isolate(excluded()), "sample"), d,
+                    check.names = FALSE, stringsAsFactors = FALSE)
+  names(out)[1] <- " "; out
+}
 output$meta_dt <- DT::renderDT({
   meta_hdr(); meta_base()
   d <- isolate(meta_raw()); req(d)
-  DT::datatable(d, rownames = FALSE, selection = "none", editable = list(target = "cell"),
-                class = "compact stripe nowrap", callback = DT::JS(header_rename_js("meta_dt")),
-                options = list(scrollX = TRUE, scrollY = "45vh", pageLength = 50, ordering = FALSE, deferRender = TRUE))
-})
+  DT::datatable(meta_df(d), rownames = FALSE, selection = "none", escape = -1,
+                editable = list(target = "cell", disable = list(columns = 0)),
+                class = "compact stripe nowrap",
+                callback = DT::JS(paste(header_rename_js("meta_dt"), excl_click_js("meta_dt"), sep = "\n")),
+                options = list(scrollX = TRUE, scrollY = "45vh", pageLength = 50, ordering = FALSE, deferRender = TRUE,
+                               rowCallback = excl_row_cb))
+}, server = FALSE)
 proxy_meta <- DT::dataTableProxy("meta_dt")
 
+observeEvent(input$meta_dt_excl, {
+  nm <- meta_sample_names(meta_raw())[input$meta_dt_excl$row]; req(length(nm) == 1, !is.na(nm))
+  if (!nm %in% all_matched())
+    return(showNotification("This sample is not matched to a column of the expression data, so it is not used anyway.", type = "message"))
+  ex <- excluded(); excluded(if (nm %in% ex) setdiff(ex, nm) else union(ex, nm))
+})
+observe({                     # also follows the selection box, the buttons and the rMd outlier removal
+  ex <- excluded(); d <- isolate(tryCatch(meta_raw(), error = function(e) NULL)); req(d)
+  send_icons("meta_dt", meta_sample_names(d) %in% ex, "sample")
+})
+
 observeEvent(input$meta_dt_cell_edit, {
-  info <- input$meta_dt_cell_edit; d <- meta_raw()
+  info <- input$meta_dt_cell_edit; d <- meta_raw()               # column 0 is the eye icon
   for (k in seq_len(nrow(info)))
-    d[info$row[k], info$col[k] + 1] <- DT::coerceValue(info$value[k], d[info$row[k], info$col[k] + 1])
+    d[info$row[k], info$col[k]] <- DT::coerceValue(info$value[k], d[info$row[k], info$col[k]])
   attr(d, "src") <- df_key(meta_base()); meta_work(d)
-  DT::replaceData(proxy_meta, d, resetPaging = FALSE, rownames = FALSE)
+  DT::replaceData(proxy_meta, meta_df(d), resetPaging = FALSE, rownames = FALSE)
 })
 observeEvent(input$meta_dt_colrename, {
-  a <- input$meta_dt_colrename; d <- meta_raw(); j <- a$col + 1; nm <- a$name
+  a <- input$meta_dt_colrename; d <- meta_raw(); j <- a$col; nm <- a$name      # column 0 is the eye icon
+  if (j == 0) return(meta_hdr(meta_hdr() + 1))
   if (nm %in% names(d)[-j]) return(showNotification("That column name is already used.", type = "warning"))
   names(d)[j] <- nm
   attr(d, "src") <- df_key(meta_base()); meta_work(d); meta_hdr(meta_hdr() + 1)

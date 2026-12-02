@@ -18,6 +18,12 @@ Everything below was added **after** commit `f522158`
 - **Proteins without a gene name:** the name now falls back to the Protein Name, then the accession / protein group, then the
   description, and finally "Protein_<row>". Stray "|" (e.g. `P07823|`) are removed. Fixes the "row names contain missing values"
   error in the Imputation plots.
+- **Hide proteins:** an eye icon at the start of every row of the *Expression data* table hides that protein (e.g. contaminants such as
+  `con_KERATIN02`). Hidden rows are faded and every tab works without them; click again (or *Use all proteins again*) to bring them back.
+  Changing the selection resets the filter, normalization, imputation and results, like removing samples. The status bar shows how many are hidden.
+  The icon also updates while a search is typed in the table.
+- **Sample info:** the same eye icon removes / restores a sample with one click (faded row = removed). It replaces the old
+  selection box and Remove / Restore buttons; *Restore all samples* stays. The rMd outlier removal updates the icons too.
 - Uploading new files no longer crashes the Sample-info tab (stale `group_vars`).
 
 ## Normalization
