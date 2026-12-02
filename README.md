@@ -16,14 +16,14 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed since commit `f522158`.
 
 ## Run locally
 ```r
-Rscript install_packages.R     # once (pmartR and Bioconductor packages take a while)
+Rscript install_packages.R     # once (some packages take a while)
 shiny::runApp()
 ```
 
 ## Layout
 ```
 app.R                 entry point
-parts/                UI + server pieces, one pair per tab (the folder must NOT be named R/)
+parts/                UI + server pieces, one pair per tab
 functions/            analysis and plotting functions
 data/                 demo data
 install_packages.R    package list
