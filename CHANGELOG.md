@@ -15,6 +15,9 @@ Everything below was added **after** commit `f522158`
   The Venn functions no longer write PNG files to a temp folder unless a file name is given.
 - **Sparse sample columns are no longer dropped on import:** in Excel/CSV files where missing values are written as the text
   "NaN", a sample column with more than half of its values missing was mistaken for a text (gene-name) column and left out.
+- **Proteins without a gene name:** the name now falls back to the Protein Name, then the accession / protein group, then the
+  description, and finally "Protein_<row>". Stray "|" (e.g. `P07823|`) are removed. Fixes the "row names contain missing values"
+  error in the Imputation plots.
 - Uploading new files no longer crashes the Sample-info tab (stale `group_vars`).
 
 ## Normalization

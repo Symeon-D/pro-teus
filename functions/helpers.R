@@ -201,10 +201,27 @@ read_expression_file <- function(path, name, format = "auto", mq_quant = NULL, i
     if (is.na(i)) stop("The column holding the gene names could not be identified - please select it.")
     i
   }
+  # Row names: the chosen column first; where it is empty, the next candidate (a vector, or a list of vectors in
+  # priority order); if everything is empty the protein gets "Protein_<row>". Stray "|" around a name are removed.
+  tidy_id <- function(x) {
+    x <- clean_cell(first_token(x)); x <- gsub("^[|[:space:]]+|[|[:space:]]+$", "", x)
+    x[is.na(x) | !nzchar(x) | tolower(x) %in% c("na", "nan", "n/a", "null")] <- NA_character_
+    x
+  }
   ids_from <- function(df, i, alt = NULL) {
-    ids <- first_token(df[[i]])
-    if (!is.null(alt)) { bad <- is.na(ids) | ids == ""; ids[bad] <- alt[bad] }
+    ids <- tidy_id(df[[i]])
+    if (!is.null(alt)) {
+      if (!is.list(alt)) alt <- list(alt)
+      for (a in alt) { bad <- is.na(ids); if (!any(bad)) break; ids[bad] <- tidy_id(a)[bad] }
+    }
+    bad <- is.na(ids); ids[bad] <- paste0("Protein_", which(bad))
     make.unique(as.character(ids))
+  }
+  # fallback columns of a generic table: protein name, then accession / group, then description
+  alt_cols <- function(df, i) {
+    nm <- names(df); pats <- c("^protein[ ._]?names?$", "accession|^protein[ ._]?(ids?|group)", "description")
+    out <- lapply(pats, function(p) { j <- setdiff(grep(p, nm, ignore.case = TRUE), i); if (length(j)) df[[j[1]]] else NULL })
+    out[!vapply(out, is.null, logical(1))]
   }
 
   if (format == "table") {
@@ -216,7 +233,7 @@ read_expression_file <- function(path, name, format = "auto", mq_quant = NULL, i
     sc <- others[num]
     if (length(sc) < 2) stop("Could not find at least two numeric sample columns.")
     m <- matrix(suppressWarnings(as.numeric(as.matrix(df[, sc, drop = FALSE]))), nrow = nrow(df),
-                dimnames = list(ids_from(df, i), names(df)[sc]))
+                dimnames = list(ids_from(df, i, alt_cols(df, i)), names(df)[sc]))
     return(list(m = m, log2_applied = FALSE, format = "table", id_name = names(df)[i]))
   }
 
@@ -235,7 +252,7 @@ read_expression_file <- function(path, name, format = "auto", mq_quant = NULL, i
     num_idx <- setdiff(num_idx, i)
     if (length(num_idx) < 2) stop("Perseus file: fewer than two expression columns (type 'E').")
     m <- matrix(suppressWarnings(as.numeric(as.matrix(df[, num_idx, drop = FALSE]))), nrow = nrow(df),
-                dimnames = list(ids_from(df, i), names(df)[num_idx]))
+                dimnames = list(ids_from(df, i, alt_cols(df, i)), names(df)[num_idx]))
     m[!is.finite(m)] <- NaN
     return(list(m = m, log2_applied = TRUE, format = "perseus", id_name = names(df)[i]))   # Perseus data are already log2
   }
