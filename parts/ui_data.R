@@ -16,6 +16,10 @@ tab_data <- function() {
       .expr-tbl th, .expr-tbl td { padding: 2px 5px !important; white-space: nowrap; }
       .excl-ico { cursor: pointer; color: #337ab7; } .excl-on { color: #a94442; }
       tr.row-excl td { opacity: .35; } tr.row-excl td:first-child { opacity: 1; }
+      .sort-wrap { display: inline-block; margin-left: 5px; line-height: 0.9; vertical-align: middle; }
+      .sort-ico { display: block; font-size: 11px; color: #bbb; cursor: pointer; } .sort-ico:hover { color: #337ab7; } .sort-ico.sort-on { color: #d9534f; }
+      #meta_dt table.dataTable thead th { background-image: none !important; cursor: text; }
+      #meta_dt table.dataTable thead th::before, #meta_dt table.dataTable thead th::after, #meta_dt .dt-column-order { display: none !important; }
       .qc-cell h5 { margin: 2px 0; font-weight: 600; }
       .qc-cell { margin-bottom: 4px; }")),
     uiOutput("pipeline_status_data"),
@@ -30,7 +34,7 @@ tab_data <- function() {
                   accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
         uiOutput("gene_col_ui"),
         checkboxInput("log2", "log2 transform (only for raw, non-log intensities)", FALSE),
-        fileInput("meta_file", "Sample info file", width = "100%",
+        fileInput("meta_file", "Sample info file (optional)", width = "100%",
                   accept = c(".csv", ".tsv", ".txt", ".xlsx", ".xls")),
         uiOutput("sample_col_ui"),
         h4("Group definition"),
@@ -53,7 +57,7 @@ tab_data <- function() {
                  DT::DTOutput("expr_dt")),
         tabPanel("Sample info (with Group)", br(),
                  helpText("Double-click a cell to fix a value; click a header to rename the column. ",
-                          "Samples are matched to the expression columns by name."),
+                          "Samples are matched to the expression columns by name (automatically, also when the names only partly agree). Without an uploaded file the table is built here; an uploaded sample info file replaces it."),
                  wellPanel(style = "padding:10px;",
                    h5("Remove samples from the analysis"),
                    helpText(icon("eye"), " Click the eye icon at the start of a row of the table below to remove that sample; ",
@@ -63,7 +67,9 @@ tab_data <- function() {
                             "Changing the list resets the filter, normalization, imputation and the analysis results."),
                    actionButton("excl_restore_all", "Restore all samples", class = "btn-sm"),
                    uiOutput("excl_status")),
-                 DT::DTOutput("meta_dt"), br(), h5("Groups"), tableOutput("group_counts")),
+                 tags$script(HTML("function groupAct(i, a) { Shiny.setInputValue('g_action', {i: i, a: a, t: Date.now()}, {priority: 'event'}); }")),
+                 uiOutput("meta_tools_ui"),
+                 DT::DTOutput("meta_dt"), br(), h5("Groups (order of the samples in the plots)"), uiOutput("group_order_ui")),
         tabPanel("QC plots", br(), uiOutput("qc_grid_ui")),
         tabPanel("Outlier detection (rMd)", br(),
           uiOutput("rmd_msg"),

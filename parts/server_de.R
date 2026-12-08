@@ -16,7 +16,7 @@
     md$Group_de <- factor(make.names(md$Group), levels = make.names(unique(md$Group)))
     md
   })
-  de_levels <- reactive(levels(de_meta()$Group_de))
+  de_levels <- reactive(order_like(levels(de_meta()$Group_de), make.names(group_levels_all())))   # dropdowns follow the group order of the Sample info tab (design and results keep the file order)
 
   # data with exactly the covariates of the DE design removed (NULL when the design had none)
   corrected_expr <- reactive({
@@ -117,7 +117,7 @@
     st <- pp_stats()
     p <- protein_plot_grid(pp_expr(), pp_proteins(), sample_meta(), input$pp_type %||% "boxplot",
                            input$pp_ncol %||% 4, isTRUE(input$pp_free %||% TRUE), group_colors_all(),
-                           brackets = st$brackets, notes = st$notes)
+                           brackets = st$brackets, notes = st$notes, group_order = group_levels_all())
     validate(need(length(pp_proteins()) > 0, "Select proteins in the search bar."), need(!is.null(p), "None of the selected proteins is in the data."))
     p
   })
@@ -531,7 +531,9 @@
 
   volcano_plot <- function(i) {
     r <- de_res(); req(r, input$vol_y)
-    volcano_from_top(r$tops[[i]], title = names(r$tops)[i],
+    nm <- names(r$tops)[i]
+    calls <- if (!nm %in% r$ftest_names && nm %in% colnames(r$dt)) setNames(as.integer(r$dt[, nm]), rownames(r$dt)) else NULL   # the calls of the analysis
+    volcano_from_top(r$tops[[i]], title = nm, sig_calls = calls,
                      filter_choice = "adj.P.Val", y_axis_choice = input$vol_y,
                      l2FC_thresh = r$lfc %||% log2(1.2), p_thresh = r$p_value %||% 0.05,   # the thresholds of the DE run
                      genes = vol_picker$selected(),            # the bar proteins are THE labels: boxed, coloured by side

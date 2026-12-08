@@ -353,3 +353,6 @@ rst_btn <- function(id, disabled = TRUE) {
 lab_rst <- function(label, id, btn = rst_btn(id))
   shiny::div(style = "display:flex; align-items:center; gap:8px; margin-bottom:2px;",
              shiny::tags$label(label, style = "margin:0;"), btn)
+
+# x reordered like `preferred`; elements missing from `preferred` follow in their own order
+order_like <- function(x, preferred) c(intersect(preferred, x), setdiff(x, preferred))

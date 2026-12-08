@@ -10,7 +10,9 @@ batch correction, differential expression, heatmaps and enrichment analysis. Dep
 4. **Batch / SVA** - surrogate variable analysis (Group included by default).
 5. **Differential expression** - limma (duplicateCorrelation, arrayWeights, F-tests), volcano plots, per-contrast summaries, Venn of significant proteins, protein plots.
 6. **Heatmap** - normal / sideways / circular, rectangles / squares / circles, auto-fit to the window, Morpheus export, processed matrix.
-7. **ORA / GSEA** - g:Profiler, clusterProfiler, GeneCodis, fgsea, rrvgo.
+7. **ORA / GSEA** - g:Profiler, clusterProfiler, GeneCodis, rrvgo; GSEA with fgsea or clusterProfiler, filters, redundancy removal and several plot types.
+
+The **Report** button (bottom right) downloads a Markdown methods report (data, processing, settings, package versions, `sessionInfo()`).
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed since commit `f522158`.
 
@@ -27,7 +29,7 @@ parts/                UI + server pieces, one pair per tab
 functions/            analysis and plotting functions
 data/                 demo data
 install_packages.R    package list
-make_manifest.R       regenerates manifest.json for Posit Connect
+make_manifest.R       regenerates manifest.json for Posit Connect (run it after the new package `ggridges` was added)
 ```
 
 ## Deployment (Posit Connect Cloud)

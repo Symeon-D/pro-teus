@@ -1,7 +1,7 @@
 # ==========================================================
 # Pro-teus
 #   1 Data & QC | 2 Normalization | 3 Imputation |
-#   4 Differential analysis (+ subsets) | 5 Heatmap | 6 Pathway enrichment
+#   4 Batch & SVA | 5 Differential analysis (+ subsets) | 6 Heatmap | 7 Pathway enrichment
 # Folder layout: app.R, parts/ (UI + server pieces), functions/ (analysis functions)
 # NOTE: the folder must NOT be called R/ - Shiny would auto-source it before input/output exist.
 # ==========================================================
@@ -116,7 +116,9 @@ ui <- navbarPage(
                   "box-shadow:0 2px 6px rgba(0,0,0,.2); max-width:420px;"),
     uiOutput("job_status", inline = TRUE),
     actionButton("stop_proc", "Stop process", icon = icon("stop"), class = "btn-danger btn-xs",
-                 style = "margin-left:8px;"))
+                 style = "margin-left:8px;"),
+    downloadButton("dl_report", "Report", class = "btn-default btn-xs", style = "margin-left:8px;",
+                   title = "Methods report (Markdown): data, processing, settings, package versions"))
 )
 
 server <- function(input, output, session) {
@@ -126,7 +128,7 @@ server <- function(input, output, session) {
     output[[i]] <- renderUI({ app_gen(); RT[[i]]$body })
   })
   for (f in c("server_jobs.R", "server_data.R", "server_norm.R", "server_impute.R", "server_sva.R",
-              "server_de.R", "server_heatmap.R", "server_ora.R", "server_gsea.R", "server_reset.R"))
+              "server_de.R", "server_heatmap.R", "server_ora.R", "server_gsea.R", "server_report.R", "server_reset.R"))
     source(file.path("parts", f), local = TRUE)
 }
 

@@ -137,6 +137,8 @@
     res
   })
 
+  # once the differential analysis has run the heatmap opens on its gene sets (the user can switch back)
+  observeEvent(de_res(), { if (!is.null(de_res())) updateRadioButtons(session, "hm_source", selected = "subset") }, ignoreNULL = FALSE)
   # gene sets: per-contrast (and custom) ones are pre-selected, Venn-created ones stay available
   is_venn_set <- function(nm) grepl("^(unique|common|discordant)_", nm)
   hm_subset_choices <- reactive(all_subsets())

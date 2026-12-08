@@ -33,7 +33,7 @@ read_fail <- function(what, msg) {
   req(FALSE)       # stop quietly - the app stays responsive
 }
 
-expr_base <- reactive({
+expr_base0 <- reactive({
   if (demo_on()) {
     det_fmt("demo data"); id_label("Genes")
     m <- demo_cache()$expr
@@ -60,9 +60,33 @@ expr_base <- reactive({
   m
 })
 
+# expression column names -> sample names of the sample sheet (generic rules, see functions/sample_match.R)
+col_match <- reactive({
+  m <- tryCatch(expr_base0(), error = function(e) NULL)
+  d <- tryCatch(meta_raw(), error = function(e) NULL)
+  if (is.null(m) || is.null(d)) return(NULL)
+  match_sample_names(colnames(m), d, prefer = input$sample_col)
+})
+# the sample sheet column that matched best becomes the sample-name column
+observeEvent(col_match(), {
+  b <- col_match()$by
+  if (!is.null(b) && !is.na(b) && !identical(b, isolate(input$sample_col))) updateSelectInput(session, "sample_col", selected = b)
+})
+expr_base <- reactive({
+  m <- expr_base0(); cm <- col_match()
+  if (!is.null(cm) && cm$n > 0) {
+    nn <- cm$map[colnames(m)]; ok <- !is.na(nn)
+    colnames(m)[ok] <- unname(nn[ok])
+  }
+  m
+})
+
 meta_base <- reactive({
   if (demo_on()) return(demo_cache()$meta)
-  req(input$meta_file)
+  if (is.null(input$meta_file)) {              # no sample info file: the table is built in the app, starting from the expression columns
+    m <- tryCatch(expr_base0(), error = function(e) NULL)
+    req(m); return(data.frame(Sample = colnames(m), stringsAsFactors = FALSE))
+  }
   d <- tryCatch(read_table_any(input$meta_file$datapath, input$meta_file$name), error = function(e) e)
   if (inherits(d, "error")) read_fail("sample info file", conditionMessage(d))
   if (ncol(d) < 2 || nrow(d) < 2) read_fail("sample info file", "it needs a sample-name column and at least one variable column.")
@@ -145,13 +169,23 @@ output$data_status <- renderUI({
     tags$p(sprintf("%d proteins x %d columns | %d samples matched with sample info | %d groups | %.1f%% missing values.",
                    nrow(m), ncol(m), length(common()),
                    length(unique(sample_meta()[common(), "Group"])), 100 * mean(is.na(m)))),
+    { cm <- col_match()
+      if (!is.null(cm) && cm$n > 0) {
+        was <- names(cm$map)[!is.na(cm$map)]; chg <- was[was != cm$map[was]]
+        tags$p(style = "color:#31708f;", sprintf("Sample matching: %d of %d expression columns matched to the sample sheet column '%s'.", cm$n, length(cm$map), cm$by),
+               if (length(chg)) paste0(" Renamed, e.g. ", paste0(head(chg, 2), " \u2192 ", head(cm$map[chg], 2), collapse = "; "), "."))
+      } },
     if (length(setdiff(colnames(m), rownames(sample_meta()))))
       tags$p(style = "color:#a94442;", "Not in sample info: ",
              paste(head(setdiff(colnames(m), rownames(sample_meta())), 6), collapse = ", ")))
 })
 
 # ---------------- group colours (set here, used by QC and heatmap) ----------------
-group_levels_all <- reactive(unique(sample_meta()[common(), "Group"]))
+group_order_rv <- reactiveVal(character(0))      # order of the groups (arrows in the Sample info tab): the samples of the plots follow it
+group_levels_all <- reactive({
+  lv <- unique(sample_meta()[common(), "Group"]); ord <- group_order_rv()
+  c(intersect(ord, lv), setdiff(lv, ord))
+})
 
 output$group_colors_ui <- renderUI({
   lv <- group_levels_all(); d <- auto_colors(lv)
@@ -243,7 +277,12 @@ output$qc_stage_ui <- renderUI({
   radioButtons("qc_stage", "Data shown in the QC plots", ch,
                selected = if (!is.null(filt_rv())) "filtered" else "raw", inline = TRUE)
 })
-qc_matrix <- reactive(if (identical(input$qc_stage, "filtered") && !is.null(filt_rv())) filt_rv() else raw_aligned())
+qc_matrix <- reactive({
+  m <- if (identical(input$qc_stage, "filtered") && !is.null(filt_rv())) filt_rv() else raw_aligned()
+  if (identical(input$qc_order, "file")) return(m)
+  g <- sample_meta()[colnames(m), "Group"]
+  m[, order(match(g, group_levels_all())), drop = FALSE]          # grouped, in the order of the Sample info tab
+})
 
 output$qc_opts_ui <- renderUI({
   app_gen()                      # re-created (defaults restored) whenever the app is reset
@@ -251,6 +290,7 @@ output$qc_opts_ui <- renderUI({
   tagList(
     h4("QC plot options"),
     uiOutput("qc_stage_ui"),
+    selectInput("qc_order", "Order of the samples in the plots", c("Group order (Sample info tab)" = "group", "File order" = "file")),
     h5("PCA"),
     fluidRow(
       column(6, selectInput("pca_mv", "Missing values", c("ppca", "nipals", "pcana"))),
@@ -489,6 +529,27 @@ header_rename_js <- function(id) sprintf(
    });
    cont.on('keydown', 'thead th', function(e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });", id)
 
+# small up / down arrows beside every column name (not the eye column): they sort the table; clicking the name still renames
+sort_icons_js <- function() "
+  var hdr = table.table().header();
+  function addIcons() {
+    $(hdr).find('th').each(function(i) {
+      if (i === 0 || $(this).find('.sort-wrap').length) return;
+      $(this).append('<span class=\"sort-wrap\" contenteditable=\"false\"><i class=\"fa fa-caret-up sort-ico\" data-d=\"asc\" title=\"Sort ascending\"></i><i class=\"fa fa-caret-down sort-ico\" data-d=\"desc\" title=\"Sort descending\"></i></span>');
+    });
+    var o = table.order(); $(hdr).find('.sort-ico').removeClass('sort-on');
+    if (o.length) $(hdr).find('th').eq(o[0][0]).find('.sort-ico[data-d=\"' + o[0][1] + '\"]').addClass('sort-on');
+  }
+  addIcons(); table.on('draw.dt', addIcons);
+  hdr.addEventListener('click', function(e) {      // capture phase: the DataTables header-click sorting never sees the click
+    e.stopImmediatePropagation();
+    var ic = $(e.target).closest('.sort-ico'); if (!ic.length) return;
+    var col = ic.closest('th').index(), d = ic.data('d'), o = table.order();
+    if (o.length && o[0][0] === col && o[0][1] === d) table.order([table.columns().indexes().length - 1, 'asc']).draw(); else table.order([col, d]).draw();
+  }, true);
+  hdr.addEventListener('keypress', function(e) { e.stopImmediatePropagation(); }, true);
+  hdr.addEventListener('mousedown', function(e) { if ($(e.target).closest('.sort-ico').length) e.preventDefault(); }, true);"
+
 # first column = eye icon (click: hide / use the row), then the data. The icons are refreshed in the browser
 # (message "excl_icons"), so it also works while a search filter or another page is active.
 excl_icon_html <- function(hidden, what)
@@ -600,16 +661,18 @@ meta_sample_names <- function(d) {
 meta_df <- function(d) {
   out <- data.frame(excl_icon_html(meta_sample_names(d) %in% isolate(excluded()), "sample"), d,
                     check.names = FALSE, stringsAsFactors = FALSE)
-  names(out)[1] <- " "; out
+  names(out)[1] <- " "; out$.orig <- seq_len(nrow(out)); out      # hidden last column: the original row order (the sort arrows go back to it)
 }
 output$meta_dt <- DT::renderDT({
   meta_hdr(); meta_base()
   d <- isolate(meta_raw()); req(d)
-  DT::datatable(meta_df(d), rownames = FALSE, selection = "none", escape = -1,
+  md <- meta_df(d)
+  DT::datatable(md, rownames = FALSE, selection = "none", escape = -1,
                 editable = list(target = "cell", disable = list(columns = 0)),
                 class = "compact stripe nowrap",
-                callback = DT::JS(paste(header_rename_js("meta_dt"), excl_click_js("meta_dt"), sep = "\n")),
-                options = list(scrollX = TRUE, scrollY = "45vh", pageLength = 50, ordering = FALSE, deferRender = TRUE,
+                callback = DT::JS(paste(header_rename_js("meta_dt"), excl_click_js("meta_dt"), sort_icons_js(), sep = "\n")),
+                options = list(scrollX = TRUE, scrollY = "45vh", pageLength = 50, ordering = TRUE, order = list(list(ncol(md) - 1, "asc")),
+                               columnDefs = list(list(visible = FALSE, targets = ncol(md) - 1)), deferRender = TRUE,   # sorting only through the arrows
                                rowCallback = excl_row_cb))
 }, server = FALSE)
 proxy_meta <- DT::dataTableProxy("meta_dt")
@@ -638,6 +701,62 @@ observeEvent(input$meta_dt_colrename, {
   if (nm %in% names(d)[-j]) return(showNotification("That column name is already used.", type = "warning"))
   names(d)[j] <- nm
   attr(d, "src") <- df_key(meta_base()); meta_work(d); meta_hdr(meta_hdr() + 1)
+})
+
+# ---- the sample sheet can be built in the app: add / remove / move columns (an uploaded file replaces the table) ----
+output$meta_tools_ui <- renderUI({
+  d <- tryCatch(meta_raw(), error = function(e) NULL); req(d)
+  cn <- names(d); sc <- isolate(input$sample_col)
+  tagList(
+    if (ncol(d) < 2) div(class = "alert alert-info", style = "padding:6px;",
+      "The table starts with the sample names of the expression file. Add a column (e.g. Group), then double-click its cells to fill them in."),
+    div(style = "display:flex; gap:6px; align-items:flex-start; flex-wrap:wrap; margin:6px 0;",
+        actionButton("meta_add", "Add column", icon = icon("plus"), class = "btn-sm btn-default"),
+        div(style = "width:190px; margin-bottom:-15px;", selectInput("meta_colsel", NULL, setdiff(cn, sc), width = "100%")),
+        actionButton("meta_left", NULL, icon = icon("arrow-left"), class = "btn-sm btn-default", title = "Move the selected column to the left"),
+        actionButton("meta_right", NULL, icon = icon("arrow-right"), class = "btn-sm btn-default", title = "Move the selected column to the right"),
+        actionButton("meta_del", NULL, icon = icon("trash"), class = "btn-sm btn-default", title = "Remove the selected column")))
+})
+set_meta <- function(d) { attr(d, "src") <- df_key(meta_base()); meta_work(d); meta_hdr(meta_hdr() + 1) }
+observeEvent(input$meta_add, {
+  d <- meta_raw(); nm <- "New column"; k <- 1
+  while (nm %in% names(d)) { k <- k + 1; nm <- paste("New column", k) }
+  d[[nm]] <- rep("", nrow(d)); set_meta(d)
+  updateSelectInput(session, "meta_colsel", selected = nm)
+})
+observeEvent(input$meta_del, {
+  d <- meta_raw(); cn <- input$meta_colsel; req(cn %in% names(d))
+  d[[cn]] <- NULL; set_meta(d)
+})
+move_meta_col <- function(dir) {
+  d <- meta_raw(); cn <- input$meta_colsel; req(cn %in% names(d))
+  i <- match(cn, names(d)); j <- i + dir; req(j >= 1, j <= ncol(d))
+  ord <- seq_len(ncol(d)); ord[c(i, j)] <- ord[c(j, i)]
+  d <- d[, ord, drop = FALSE]; set_meta(d)
+}
+observeEvent(input$meta_left, move_meta_col(-1))
+observeEvent(input$meta_right, move_meta_col(1))
+
+# ---- order of the groups: the samples of the plots, the heatmap and the contrast dropdowns follow it ----
+output$group_order_ui <- renderUI({
+  md <- sample_meta()[common(), , drop = FALSE]
+  lv <- group_levels_all(); n <- length(lv)
+  btn <- function(i, act, label, disabled) tags$button(type = "button", class = "btn btn-xs btn-default", disabled = if (disabled) NA else NULL,
+                                                      onclick = sprintf("groupAct(%d,'%s')", i, act), label)
+  rows <- lapply(seq_len(n), function(i) tags$tr(
+    tags$td(lv[i]), tags$td(sum(md$Group == lv[i])),
+    tags$td(btn(i, "up", HTML("&#9650;"), i == 1), btn(i, "down", HTML("&#9660;"), i == n))))
+  tagList(helpText("Move a group up or down: the samples of the plots (QC, heatmap, ...) are shown group by group in this order."),
+          tags$table(class = "table table-condensed", style = "width:auto;",
+                     tags$thead(tags$tr(tags$th("Group"), tags$th("Samples"), tags$th(""))), tags$tbody(rows)))
+})
+observeEvent(input$g_action, {
+  a <- input$g_action; lv <- group_levels_all(); n <- length(lv); i <- a$i
+  if (is.null(i) || i < 1 || i > n) return()
+  idx <- seq_len(n)
+  if (a$a == "up" && i > 1) idx[c(i - 1, i)] <- idx[c(i, i - 1)]
+  if (a$a == "down" && i < n) idx[c(i, i + 1)] <- idx[c(i + 1, i)]
+  group_order_rv(lv[idx])
 })
 
 output$group_counts <- renderTable({

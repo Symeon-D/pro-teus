@@ -33,13 +33,23 @@ ora_main_panel <- function() {
 }
 
 gsea_main_panel <- function() {
-  tabsetPanel(id = "gsea_tabs",
-    tabPanel("Result files", br(), uiOutput("gsea_files_ui"),
-             downloadButton("dl_gsea_csvs", "Download All CSVs")),
-    tabPanel("NES plot", br(), uiOutput("gsea_nes_ctl"),
-             plotOutput("gsea_nes_plot", height = "auto"), downloadButton("dl_gsea_nes", "Download PNG")),
-    tabPanel("Compare contrasts", br(), uiOutput("gsea_cmp_ctl"),
-             plotOutput("gsea_cmp_plot", height = "auto"), downloadButton("dl_gsea_cmp", "Download PNG")))
+  tagList(
+    uiOutput("gsea_bar"),
+    tabsetPanel(id = "gsea_tabs",
+      tabPanel("Result files", br(), uiOutput("gsea_files_ui"),
+               downloadButton("dl_gsea_csvs", "Download All CSVs")),
+      tabPanel("Enrichment plot", br(), uiOutput("gsea_nes_ctl"),
+               plotOutput("gsea_nes_plot", height = "auto"), downloadButton("dl_gsea_nes", "Download PNG")),
+      tabPanel("Comparison plot", br(), uiOutput("gsea_cmp_ctl"),
+               plotOutput("gsea_cmp_plot", height = "auto"), downloadButton("dl_gsea_cmp", "Download PNG")),
+      tabPanel("Two-group comparison", br(), uiOutput("gsea_d2_ctl"),
+               plotOutput("gsea_d2_plot", height = "auto"), downloadButton("dl_gsea_d2", "Download PNG")),
+      tabPanel("Manhattan plot", br(), uiOutput("gsea_man_ctl"),
+               plotOutput("gsea_man_plot", height = "520px"), downloadButton("dl_gsea_man", "Download PNG")),
+      tabPanel("Ridgeline plot", br(), uiOutput("gsea_rg_ctl"),
+               plotOutput("gsea_rg_plot", height = "auto"), downloadButton("dl_gsea_rg", "Download PNG")),
+      tabPanel("Running score", br(), uiOutput("gsea_rs_ctl"),
+               plotOutput("gsea_rs_plot", height = "auto"), downloadButton("dl_gsea_rs", "Download PNG"))))
 }
 
 tab_ora <- function() {
@@ -49,17 +59,16 @@ tab_ora <- function() {
       uiOutput("ora_avail"),
       checkboxGroupInput("enrich_modules", "Analysis", c("ORA" = "ora", "GSEA" = "gsea"),
                          selected = "ora", inline = TRUE),
-      selectInput("ora_org", "Organism",
-                  c("human (org.Hs.eg.db)" = "org.Hs.eg.db", "mouse (org.Mm.eg.db)" = "org.Mm.eg.db",
-                    "rat (org.Rn.eg.db)" = "org.Rn.eg.db", "C. elegans (org.Ce.eg.db)" = "org.Ce.eg.db"),
-                  selected = "org.Mm.eg.db"),
+      selectInput("ora_org", "Organism", orgdb_choices(), selected = "org.Mm.eg.db"),
+      uiOutput("ora_idtype_ui"),
       # ---------------- ORA settings ----------------
       conditionalPanel(has("ora"),
         h4("ORA"),
         uiOutput("ora_sets_ui"),
-        radioButtons("ora_bg", "Background",
-                     c("None (tool default)" = "none", "All proteins in the expression file" = "all"),
-                     selected = "none"),
+        radioButtons("ora_bg", "Background (universe)",
+                     c("Proteins tested in the differential analysis (recommended)" = "all", "None (tool default: whole genome)" = "none"),
+                     selected = "all"),
+        uiOutput("ora_bg_note"),
         h5("Methods"),
         checkboxGroupInput("ora_method", NULL, c("gprofiler", "genecodis", "clusterprofiler"),
                            selected = "gprofiler", inline = TRUE),
@@ -88,7 +97,8 @@ tab_ora <- function() {
       # ---------------- GSEA settings ----------------
       conditionalPanel(has("gsea"),
         hr(), h4("GSEA"),
-        helpText("Ranks proteins by the moderated t-statistic of each contrast (fgsea); GO gene sets come from the organism database."),
+        helpText("Ranks proteins by the moderated t-statistic of each contrast; GO gene sets come from the organism database."),
+        checkboxGroupInput("gsea_methods", "Methods", GSEA_METHODS, selected = "fgsea"),
         uiOutput("gsea_contrasts_ui"),
         checkboxGroupInput("gsea_ont", "Ontologies", c("GO:BP" = "BP", "GO:MF" = "MF", "GO:CC" = "CC"),
                            selected = "BP", inline = TRUE),

@@ -3,6 +3,26 @@
 Everything below was added **after** commit `f522158`
 ("Inclusion of sva, multiple protein plots, protein search bars, fixes to volcano plots").
 
+## Ported from Pa-RNA-ssus (not yet run - no local R session)
+### Pathway enrichment
+- **GSEA overhaul:** fgsea and clusterProfiler GSEA (choose one or both) give one common result table. A filter bar above the plots
+  (q-value, p-value, direction, |NES|, set size, intersecting genes, name, top N) and optional redundancy removal (Jaccard of the leading edge,
+  rrvgo, clusterProfiler's simplify rule) apply to every plot. New plots: enrichment (bars / dots, any metric), comparison dot plot, two-group
+  mirrored comparison, Manhattan, ridgeline (needs `ggridges`) and running score. The result-file table shows the terms after the filters / simplification.
+- **ORA / GSEA:** the background now defaults to the proteins tested in the differential analysis. The identifier type of the protein names
+  (symbol, Ensembl, Entrez, UniProt) is detected and can be overridden; it is used for ORA, GSEA and the GO gene sets.
+### Data tab
+- **Sample info:** the group table can be reordered (arrows); QC plots (option *Order of the samples in the plots*), heatmap, contrast dropdowns and
+  protein plots follow that order. Sort arrows beside every column name of the table. The sample sheet can be built in the app
+  (*Add column*, move / remove columns) when no file is uploaded; an uploaded file replaces it.
+- **Automatic sample-name matching:** expression column names are matched to the sample sheet (exact, case / punctuation-insensitive, whole token,
+  prefix, contained); the best-matching sheet column becomes the sample-name column and the Data page says what was renamed.
+### Other
+- **Report** button (bottom right): Markdown methods report with data, processing, DE settings, package versions, all app settings and `sessionInfo()`.
+- SVA: numeric covariates are z-scored, collinear known covariates give a clear message; background-job errors show the real error line.
+- Volcano colours follow the calls of the analysis (decideTests method / treat) instead of the plain thresholds.
+- PCA: manual group colours are skipped (no warning) when a group has no colour. The heatmap switches to the gene sets of the differential analysis once it has run.
+
 ## Data tab
 - **Perseus-style imports:** a `#!{Type}` annotation row is now read correctly (the "T" bug).
 - **Sample exclusion** (Sample info tab): multi-select, *Remove from analysis* / *Restore* / *Restore all*.
