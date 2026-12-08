@@ -270,7 +270,7 @@ output$qc_opts_ui <- renderUI({
 output$venn_groups_ui <- renderUI({
   lv <- unique(sample_meta()[common(), "Group"])
   selectizeInput("venn_groups", "Groups to compare (2-7)", choices = lv, multiple = TRUE,
-                 selected = lv[seq_len(min(2, length(lv)))], options = list(maxItems = 7))
+                 selected = lv[seq_len(min(7, length(lv)))], options = list(maxItems = 7))   # all groups (a Venn holds at most 7)
 })
 # one title box per circle; blank is allowed
 output$venn_titles_ui <- renderUI({
@@ -536,11 +536,28 @@ observe({                     # keep the icons / faded rows in step with the hid
   ex <- excl_prot(); m <- isolate(tryCatch(expr_raw(), error = function(e) NULL)); req(m)
   send_icons("expr_dt", rownames(m) %in% ex, "protein")
 })
+# contaminants: protein names starting with "con_" (case-insensitive, so MaxQuant's "CON__" too)
+contam_names <- reactive({
+  nm <- rownames(expr_raw()); nm[grepl("^con_", nm, ignore.case = TRUE)]
+})
+observeEvent(input$excl_contam, {
+  excl_prot_rv(list(src = stage_key(expr_base()), names = union(excl_prot(), contam_names())))
+})
 output$excl_prot_ui <- renderUI({
-  n <- length(excl_prot()); req(n > 0)
-  div(class = "alert alert-warning", style = "padding:6px; font-size:12px;",
-      sprintf("%d protein(s) hidden from the analysis (faded rows). ", n),
-      actionButton("excl_prot_restore", "Use all proteins again", class = "btn-xs"))
+  cn <- tryCatch(contam_names(), error = function(e) character(0)); ex <- excl_prot()
+  todo <- setdiff(cn, ex)
+  tagList(
+    if (length(todo))
+      div(class = "alert alert-danger", style = "padding:8px 10px; font-size:13px;",
+          icon("exclamation-triangle"), strong(sprintf(" %d possible contaminant(s) found ", length(todo))),
+          sprintf("(names starting with 'con_': %s%s). ", paste(head(todo, 4), collapse = ", "), if (length(todo) > 4) ", ..." else ""),
+          "Contaminants should not be analysed. ",
+          actionButton("excl_contam", sprintf("Hide all %d contaminant(s)", length(todo)), icon = icon("eye-slash"),
+                       class = "btn-danger btn-sm", style = "margin-left:6px;")),
+    if (length(ex))
+      div(class = "alert alert-warning", style = "padding:6px 10px; font-size:12px;",
+          sprintf("%d protein(s) hidden from the analysis (faded rows). ", length(ex)),
+          actionButton("excl_prot_restore", "Use all proteins again", class = "btn-xs")))
 })
 
 observeEvent(input$expr_dt_cell_edit, {

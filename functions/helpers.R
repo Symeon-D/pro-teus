@@ -146,6 +146,8 @@ perseus_meta_rows <- function(df) {
   for (r in top[!out[top]]) {
     cells <- clean_cell(unlist(df[r, , drop = FALSE], use.names = FALSE))
     cells <- cells[!is.na(cells) & nzchar(cells)]
+    # any cell of the row starting with "#!" ("#!{Type}", "#!{C:Group1}", "#!{N:...}", ...), wherever the label sits
+    if (any(startsWith(cells, "#!"))) { out[r] <- TRUE; next }
     if (length(cells) > 2 && all(nchar(cells) == 1 & cells %in% c("T", "E", "N", "C", "M", "t", "e")))
       out[r] <- TRUE
   }
@@ -226,6 +228,7 @@ read_expression_file <- function(path, name, format = "auto", mq_quant = NULL, i
 
   if (format == "table") {
     df <- read_table_any(path, name)
+    df <- df[!perseus_meta_rows(df), , drop = FALSE]      # Perseus annotation rows (#!{Type}, #!{C:Group1}, ...) saved as xlsx / csv
     if (ncol(df) < 3) stop("Expected a protein-name column plus at least two sample columns.")
     i <- need_id(df)
     others <- setdiff(seq_len(ncol(df)), i)

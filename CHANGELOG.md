@@ -22,6 +22,11 @@ Everything below was added **after** commit `f522158`
   `con_KERATIN02`). Hidden rows are faded and every tab works without them; click again (or *Use all proteins again*) to bring them back.
   Changing the selection resets the filter, normalization, imputation and results, like removing samples. The status bar shows how many are hidden.
   The icon also updates while a search is typed in the table.
+- **Contaminant detection:** proteins whose name starts with `con_` (also MaxQuant's `CON__`) are flagged in a red box above the
+  table with a *Hide all contaminants* button (it sets the eye icon of all of them at once; each can still be restored one by one).
+- **Venn (detected proteins):** all groups are preselected (up to 7, the maximum a Venn can show).
+- **Perseus:** every annotation row (`#!{Type}`, `#!{C:Group1}`, ...) is removed, also when the file was saved as xlsx / csv or the
+  `#!` label is not in the first column.
 - **Sample info:** the same eye icon removes / restores a sample with one click (faded row = removed). It replaces the old
   selection box and Remove / Restore buttons; *Restore all samples* stays. The rMd outlier removal updates the icons too.
 - Uploading new files no longer crashes the Sample-info tab (stale `group_vars`).
