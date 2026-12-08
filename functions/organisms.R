@@ -3,13 +3,13 @@
 # (ported from Pa-RNA-ssus; UniProt accessions added because protein tables often use them as names)
 # ==========================================================
 ORGANISMS <- list(
-  human = list(label = "Homo sapiens (human)",    orgdb = "org.Hs.eg.db", gprofiler = "hsapiens",    genecodis = "Homo sapiens"),
-  mouse = list(label = "Mus musculus (mouse)",    orgdb = "org.Mm.eg.db", gprofiler = "mmusculus",   genecodis = "Mus musculus"),
-  rat   = list(label = "Rattus norvegicus (rat)", orgdb = "org.Rn.eg.db", gprofiler = "rnorvegicus", genecodis = "Rattus norvegicus"),
-  worm  = list(label = "Caenorhabditis elegans",  orgdb = "org.Ce.eg.db", gprofiler = "celegans",    genecodis = "Caenorhabditis elegans")
+  human = list(label = "Homo sapiens (human)",    orgdb = "org.Hs.eg.db", gprofiler = "hsapiens",    genecodis = "Homo sapiens", taxid = 9606),
+  mouse = list(label = "Mus musculus (mouse)",    orgdb = "org.Mm.eg.db", gprofiler = "mmusculus",   genecodis = "Mus musculus", taxid = 10090),
+  rat   = list(label = "Rattus norvegicus (rat)", orgdb = "org.Rn.eg.db", gprofiler = "rnorvegicus", genecodis = "Rattus norvegicus", taxid = 10116),
+  worm  = list(label = "Caenorhabditis elegans",  orgdb = "org.Ce.eg.db", gprofiler = "celegans",    genecodis = "Caenorhabditis elegans", taxid = 6239)
 )
 
-# OrgDb package -> registry entry / key (NULL when unknown)
+# NCBI taxonomy id (taxid) is what Flame wants; OrgDb package -> registry entry / key (NULL when unknown)
 orgdb_choices <- function() setNames(vapply(ORGANISMS, function(o) o$orgdb, character(1)), vapply(ORGANISMS, function(o) o$label, character(1)))
 orgdb_info <- function(orgdb) { for (o in ORGANISMS) if (identical(o$orgdb, orgdb)) return(o); NULL }
 orgdb_to_key <- function(orgdb) { for (k in names(ORGANISMS)) if (identical(ORGANISMS[[k]]$orgdb, orgdb)) return(k); NULL }

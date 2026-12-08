@@ -434,6 +434,7 @@ output$sm_scatter <- renderUI(sm_images("scatter"))
 # ---- the main panel shows one tab per selected module (ORA and/or GSEA) ----
 output$enrich_tabs <- renderUI({
   mods <- input$enrich_modules %||% "ora"
-  panels <- list(ora = tabPanel("ORA", br(), ora_main_panel()), gsea = tabPanel("GSEA", br(), gsea_main_panel()))
-  do.call(tabsetPanel, c(list(id = "enrich_main"), unname(panels[intersect(c("ora", "gsea"), mods)])))
+  panels <- list(ora = tabPanel("ORA", br(), ora_main_panel()), gsea = tabPanel("GSEA", br(), gsea_main_panel()),
+                 flame = tabPanel("Flame", br(), flame_main_panel()))
+  do.call(tabsetPanel, c(list(id = "enrich_main"), unname(panels[intersect(c("ora", "gsea", "flame"), mods)])))
 })

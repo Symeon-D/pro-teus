@@ -19,6 +19,18 @@ output$gsea_contrasts_ui <- renderUI({
     checkboxGroupInput("gsea_contrasts", "Contrasts", choices = cn, selected = cn))
 })
 
+# ranking statistic of each contrast: limma -> moderated t (a treat fit has none, so the contrasts fit is re-moderated with eBayes);
+# other engines -> the statistic stored in the result. Named numeric vectors (protein -> statistic). Also used by the Flame module.
+gsea_rankings <- function(cns) {
+  r <- de_res(); req(r)
+  if (!is.null(r$cfit)) {
+    fe <- if (r$test == "eBayes") r$fit else
+      limma::eBayes(r$cfit, trend = isTRUE(input$de_trend), robust = isTRUE(input$de_robust))
+    lapply(setNames(cns, cns), function(cf) {
+      tt <- limma::topTable(fe, coef = cf, number = Inf, sort.by = "none"); setNames(tt$t, rownames(tt)) })
+  } else r$rank_stats[cns]
+}
+
 observeEvent(input$run_gsea, {
   if (is.null(de_res())) return(showNotification("Run the differential analysis first.", type = "error"))
   if (length(gsea_missing()))
@@ -27,17 +39,9 @@ observeEvent(input$run_gsea, {
     return(showNotification("Choose at least one contrast, one ontology and one method.", type = "error"))
   nn <- function(x) if (is.null(x) || is.na(x)) NULL else x
   nn_or <- function(x, default) if (is.null(x) || is.na(x)) default else x    # blank = no limit
-  r <- de_res(); idt <- ora_id_type()
-  # ranking = the test statistic: limma -> moderated t (a treat fit has none, so the contrasts fit is re-moderated with eBayes);
-  # edgeR / DESeq2 -> the statistic stored in the result (signed sqrt(F) / Wald)
+  idt <- ora_id_type()
   fit <- NULL
-  if (!is.null(r$cfit)) {
-    fe <- if (r$test == "eBayes") r$fit else
-      limma::eBayes(r$cfit, trend = isTRUE(input$de_trend), robust = isTRUE(input$de_robust))
-    rk <- lapply(setNames(input$gsea_contrasts, input$gsea_contrasts), function(cf) {
-      tt <- limma::topTable(fe, coef = cf, number = Inf, sort.by = "none"); setNames(tt$t, rownames(tt)) })
-  } else rk <- r$rank_stats[input$gsea_contrasts]
-  stats_list <- lapply(rk, function(v) { names(v) <- strip_ids(names(v), idt); v })
+  stats_list <- lapply(gsea_rankings(input$gsea_contrasts), function(v) { names(v) <- strip_ids(names(v), idt); v })
   out <- file.path(session_tmp, paste0("GSEA_", format(Sys.time(), "%Y%m%d_%H%M%S")))
   orgdb <- input$ora_org; run_info <- list(orgdb = orgdb, idt = id_keytype(idt))
   start_job("GSEA", "run_fgsea_app",

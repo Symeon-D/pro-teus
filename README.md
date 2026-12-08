@@ -11,6 +11,7 @@ batch correction, differential expression, heatmaps and enrichment analysis. Dep
 5. **Differential expression** - limma (duplicateCorrelation, arrayWeights, F-tests), volcano plots, per-contrast summaries, Venn of significant proteins, protein plots.
 6. **Heatmap** - normal / sideways / circular, rectangles / squares / circles, auto-fit to the window, Morpheus export, processed matrix.
 7. **ORA / GSEA** - g:Profiler, clusterProfiler, GeneCodis, rrvgo; GSEA with fgsea or clusterProfiler, filters, redundancy removal and several plot types.
+   **Flame** (optional module of tab 7): sends gene sets and ranked lists to a workspace on <https://flame-enrich.org>, can start the enrichment tools there and opens the workspace.
 
 The **Report** button (bottom right) downloads a Markdown methods report (data, processing, settings, package versions, `sessionInfo()`).
 
@@ -38,6 +39,9 @@ Regenerate `manifest.json` with `make_manifest.R` after changing packages, commi
 ## Optional configuration
 - `GITHUB_PAT` (token with `gist` scope): required for *Open in Morpheus* and *Open in Ora-cle*. Without it for Morpheus use *Download GCT* and open the file in
   <https://software.broadinstitute.org/morpheus/> (File > Open) and for Ora-cle download the enrichment file and upload the file in <https://symeon-d.github.io/ora-cle/> (Upload CSV / TSV).
+
+- `FLAME_SERVER` (optional): address of a self-hosted Flame (default `https://flame-enrich.org`), e.g. `http://127.0.0.1:8000`. The Flame module needs no token;
+  it talks to the public Flame REST API (`/api/v1`) from the app server, so the server needs outbound internet access.
 
 ## Notes
 - Heavy jobs (ORA, imputation, NormalyzerDE) run in a background R process (`callr`), so *Stop process* works.

@@ -54,10 +54,10 @@ gsea_main_panel <- function() {
 
 tab_ora <- function() {
   has <- function(m) sprintf("input.enrich_modules && input.enrich_modules.indexOf('%s') > -1", m)
-  tabPanel("7. Pathway enrichment", tags$script(HTML(ORA_JS)), sidebarLayout(
+  tabPanel("7. Pathway enrichment", tags$script(HTML(ORA_JS)), tags$script(HTML(FLAME_JS)), sidebarLayout(
     sidebarPanel(width = 4, style = "max-height: 90vh; overflow-y: auto;",
       uiOutput("ora_avail"),
-      checkboxGroupInput("enrich_modules", "Analysis", c("ORA" = "ora", "GSEA" = "gsea"),
+      checkboxGroupInput("enrich_modules", "Analysis", c("ORA" = "ora", "GSEA" = "gsea", "Flame (web tool)" = "flame"),
                          selected = "ora", inline = TRUE),
       selectInput("ora_org", "Organism", orgdb_choices(), selected = "org.Mm.eg.db"),
       uiOutput("ora_idtype_ui"),
@@ -107,7 +107,9 @@ tab_ora <- function() {
           column(4, numericInput("gsea_max", "Max size", 500, min = 1)),
           column(4, numericInput("gsea_nperm", "Permutations", 10000, min = 100, step = 1000))),
         numericInput("gsea_padj", "Keep padj <= (blank = keep all)", 0.05, min = 0, max = 1, step = 0.01),
-        actionButton("run_gsea", "Run GSEA", class = "btn-success"))
+        actionButton("run_gsea", "Run GSEA", class = "btn-success")),
+      # ---------------- Flame (external web tool) ----------------
+      conditionalPanel(has("flame"), flame_sidebar())
     ),
     mainPanel(uiOutput("enrich_tabs"))
   ))

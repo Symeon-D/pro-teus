@@ -3,6 +3,16 @@
 Everything below was added **after** commit `f522158`
 ("Inclusion of sva, multiple protein plots, protein search bars, fixes to volcano plots").
 
+## Flame connection (not yet run in R - the API calls were tested with Python against flame-enrich.org)
+- **Flame module** (tab 7, tick *Flame (web tool)*): sends gene sets (up / down, Venn regions, heatmap clusters, custom sets) and the ranked lists of the
+  contrasts (moderated t) to a new workspace on <https://flame-enrich.org> through its REST API, optionally starts the chosen tools
+  (g:Profiler, clusterProfiler, Enrichr, WebGestalt, PANTHER, GeneCodis, STRING, Reactome; GSEA with clusterProfiler) and opens the workspace in a new tab.
+  The tested proteins are loaded as background list (tools that support one). Organism and identifier type follow the ORA settings
+  (SYMBOL / ENSEMBL / ENTREZ / UNIPROT -> Flame id formats). The *Flame* tab shows the lists sent, the workspace link and the state of the runs
+  (polled until they finish); tools that Flame cannot run (organism, list size) are reported there.
+- No token needed (unlike Morpheus / ORA-cle). `FLAME_SERVER` points to a self-hosted Flame. New files: `functions/flame.R`, `parts/server_flame.R`, `parts/ui_flame.R`.
+- `ORGANISMS` carries the NCBI taxonomy id; `gsea_rankings()` (server_gsea.R) is shared by GSEA and Flame.
+
 ## Ported from Pa-RNA-ssus (not yet run - no local R session)
 ### Pathway enrichment
 - **GSEA overhaul:** fgsea and clusterProfiler GSEA (choose one or both) give one common result table. A filter bar above the plots
