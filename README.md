@@ -34,11 +34,12 @@ parts/                UI + server pieces, one pair per tab
 functions/            analysis and plotting functions
 data/                 demo data
 install_packages.R    package list
-make_manifest.R       regenerates manifest.json for Posit Connect (run it after the new package `ggridges` was added)
+make_manifest.R       regenerates manifest.json for Posit Connect and checks that every package the code uses is in it
 ```
 
 ## Deployment (Posit Connect Cloud)
-Regenerate `manifest.json` with `make_manifest.R` after changing packages, commit, and redeploy from GitHub.
+Regenerate `manifest.json` with `make_manifest.R` after changing packages or adding / editing files (it records every file with its checksum, so run it last, right before the commit), commit, and redeploy from GitHub.
+Packages that are only loaded by name at run time go into `deps.R`; `scan_deps.R` lists the ones that are missing there.
 
 ## Optional configuration
 - `GITHUB_PAT` (token with `gist` scope): required for *Open in Morpheus* and *Open in Ora-cle*. Without it for Morpheus use *Download GCT* and open the file in

@@ -42,6 +42,11 @@ Everything below was added **after** commit `f522158`
   custom background; WebGestalt applies the term-size limits of the sidebar inside its test (leave *Max term size* at 500 to reproduce WebGestalt's defaults of 10 and 500),
   and its disease, drug and HPO sets exist for human only. The WebGestalt data version (`WG_VERSION` in `functions/ora_engines.R`) is fixed to 2024.
 
+## Deployment
+- `manifest.json` regenerated: it was from 24 November and lacked `msigdbr`, `babelgene`, `ggridges` and the files added since (Flame module, organisms, report, gene-set
+  and ORA engine files). `make_manifest.R` now checks every package the code uses (read from the code, plus the species databases) against the manifest instead of a fixed
+  list that did not know `msigdbr`; `deps.R` lists `msigdbr`, `ggridges` and `BiocParallel`.
+
 ## Flame connection (not yet run in R - the API calls were tested with Python against flame-enrich.org)
 - **Flame module** (tab 7, tick *Flame (web tool)*): sends gene sets (up / down, Venn regions, heatmap clusters, custom sets) and the ranked lists of the
   contrasts (moderated t) to a new workspace on <https://flame-enrich.org> through its REST API, optionally starts the chosen tools
