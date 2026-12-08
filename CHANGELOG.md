@@ -3,6 +3,45 @@
 Everything below was added **after** commit `f522158`
 ("Inclusion of sva, multiple protein plots, protein search bars, fixes to volcano plots").
 
+## More enrichment methods and gene-set sources
+- **ORA, eight methods = the eight tools of Flame:** g:Profiler, GeneCodis, clusterProfiler plus five new ones, all native (they do not need Flame) - **Enrichr**,
+  **STRING** (custom background through STRING identifiers), **PANTHER**, **WebGestalt** and **Reactome**. All methods write the same result table, so
+  quick view, multi-cluster plot, rrvgo, ORA-cle and the downloads work for every method. The clusterProfiler correction boxes apply to clusterProfiler.
+- **WebGestalt** talks to the public REST API of webgestalt.org (data version 2024, the one WebGestaltR uses; the R package itself needs a Rust compiler to build, so it is not
+  a dependency): its gene sets (GO non-redundant BP / MF / CC, KEGG, Reactome, WikiPathways, PANTHER pathways; human only: DisGeNET, OMIM, GLAD4U diseases and drugs, HPO), its
+  id mapping (symbol / Ensembl / Entrez / UniProt) and its reference genome (used when you choose no background), and WebGestalt's own ORA (hypergeometric test on the genes that
+  carry an annotation, term-size limits applied to the annotated sets, BH over all sets inside the limits). Compared with WebGestaltR 1.0.1 on the same list, with the
+  genome and with a custom background, for 11 sources: term sizes and overlaps are identical, p-values and FDRs agree to 1e-11, and the significant sets are identical.
+- **Reactome** uses its Analysis Service (Reactome pathways only). Human: your ids are projected onto the curated human pathways. Other species: the pathways of the species
+  (inferred by Reactome), queried with Entrez ids because gene symbols are ambiguous between species there (mouse and rat symbols returned no significant pathway at all, Entrez ids
+  38 and 6). Reactome has no custom background: it tests against every entity it has for the species, and the sidebar says so.
+- **Annotation sources instead of three ontologies, per method as the services offer them** (checked live against each service and against Flame's `GET /config`):
+  every method runs only the sources it really has, the others are skipped and the sidebar says which. **GeneCodis** has GO, KEGG, Reactome, WikiPathways, PANTHER pathways,
+  HPO, OMIM, MGI, BioPlanet, PharmGKB, LINCS and CollecTRI (not only GO; the databases an organism has follow GeneCodis' own list: HPO / OMIM / BioPlanet /
+  PharmGKB / LINCS are human only, and the server rejects them for mouse). GeneCodis' miRTarBase is not offered: its API returns no table for a list of genes (human and mouse tested),
+  although Flame lists it. **Enrichr** adds cell-type marker libraries (PanglaoDB, CellMarker, Azimuth, Tabula Sapiens), GeneSigDB, Rummagene, MGI phenotypes, Orphanet,
+  Hallmark, BioCarta, CORUM, compartments and tissues. **STRING** adds Pfam, InterPro, SMART, UniProt keywords, PubMed, diseases, tissues. **clusterProfiler** reads every
+  MSigDB collection (Hallmark, C1 positional, C2 CP / CGP / BioCarta / PID / KEGG MEDICUS, C3 targets, C4, C6, C7, C8, C9) and your own GMT file; its KEGG sets are the legacy KEGG sets of
+  MSigDB, not the current KEGG that Flame's clusterProfiler reads from the KEGG server. rrvgo / clusterProfiler simplification apply to GO sources only.
+- Tested live with a human list of 320 genes, every pair the matrix claims: g:Profiler 11 of 11, Enrichr 22 of 22, STRING 16 of 16, PANTHER 9 of 9, GeneCodis 14 of 14,
+  clusterProfiler 24 of 24 (GO:BP / GO:MF were not re-run; they use the unchanged enrichGO path), WebGestalt 12 of 12, Reactome 1 of 1, plus a full pipeline run
+  (CSV + PNG per method and source; WebGestalt and Reactome run through `run_ora_analysis_pipeline` with a 3000-gene background, the sources Reactome does not have were skipped
+  with a message). Mouse was checked for GeneCodis (KEGG, MGI and CollecTRI work, HPO is rejected by the server), WebGestalt (7 of 7 sources it has for mouse, rat and worm: GO, KEGG,
+  Reactome, WikiPathways, PANTHER pathways) and Reactome (mouse 38, rat 6, worm 80 significant pathways).
+- **Removed:** the offline Fisher exact test added in the first version of this round - it is not a method of Flame.
+- **Flame module:** the snapshot of the sources each Flame tool offers (`FLAME_SOURCES`) was refreshed from the live configuration of Flame 3.0 (it lacked GeneCodis' BioPlanet /
+  PharmGKB / LINCS / CollecTRI / miRNA, Enrichr's cell-type libraries, WebGestalt's GLAD4U, PANTHER's GO slim and many clusterProfiler / MSigDB collections).
+- **GSEA on the same collections:** fgsea and clusterProfiler GSEA run on GO or any MSigDB collection or your GMT file (several at once); redundancy removal by Jaccard works for
+  every source, rrvgo / simplify for GO; the running-score plot reads the sets of the chosen source.
+- **Fix: the ORA pipeline saved no PNG plots** (every method logged `[PLOT SKIPPED] unused arguments`). `GO_plot_wrapper()` called an older version of the dot plot that
+  `functions/my_custom_gpro_dotplot.R` had replaced (different arguments, and it returns the plot, not a list). The wrapper now calls the current function, keeps the top N
+  terms itself and sets the figure height from the wrapped term labels. The CSV files and the in-app plots were never affected.
+- New files: `functions/genesets.R` (source registry, MSigDB / GMT loaders), `functions/ora_engines.R` (engines, web clients, method table). New packages: `msigdbr`.
+- Limits to know: Enrichr has no custom background (term sizes come from its library); PANTHER takes the background only when it is short (its web service accepts about 7500
+  characters of address), otherwise it uses its whole-genome reference; STRING maps proteins first (one call per second, slow for thousands of proteins); Reactome has no
+  custom background; WebGestalt applies the term-size limits of the sidebar inside its test (leave *Max term size* at 500 to reproduce WebGestalt's defaults of 10 and 500),
+  and its disease, drug and HPO sets exist for human only. The WebGestalt data version (`WG_VERSION` in `functions/ora_engines.R`) is fixed to 2024.
+
 ## Flame connection (not yet run in R - the API calls were tested with Python against flame-enrich.org)
 - **Flame module** (tab 7, tick *Flame (web tool)*): sends gene sets (up / down, Venn regions, heatmap clusters, custom sets) and the ranked lists of the
   contrasts (moderated t) to a new workspace on <https://flame-enrich.org> through its REST API, optionally starts the chosen tools

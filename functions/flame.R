@@ -8,15 +8,20 @@ FLAME_TOOLS <- c("g:Profiler" = "gprofiler", "clusterProfiler" = "clusterprofile
                  "WebGestalt" = "webgestalt", "PANTHER" = "panther", "GeneCodis" = "genecodis",
                  "STRING" = "string", "Reactome" = "reactome")
 
-# annotation sources each tool offers for ORA (snapshot of GET /config, Flame 3.0)
+# annotation sources each tool offers for ORA (snapshot of GET /config, Flame 3.0, refreshed 2026-12-08)
 FLAME_SOURCES <- list(
   gprofiler       = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "TF", "MIRNA", "CORUM", "HPA", "HP"),
   string          = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "INTERPRO", "PFAM", "UNIPROT", "DO", "BTO", "HP", "PUBMED"),
-  enrichr         = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "PANTHER Pathways", "HP", "MGI", "DO", "WBP", "WBBT", "ORPHA"),
-  webgestalt      = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "PANTHER Pathways", "DISGENET", "OMIM", "HP"),
-  panther         = c("GO:BP", "GO:MF", "GO:CC", "REAC", "PANTHER Pathways", "PANTHERPC"),
-  genecodis       = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "PANTHER Pathways", "HP", "OMIM", "MGI"),
-  clusterprofiler = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "HP", "TF", "MIRNA", "HALLMARK"),
+  enrichr         = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "PANTHER Pathways", "HP", "PANGLAO", "CELLMARKER", "AZIMUTH",
+                      "TABULA", "GENESIGDB", "RUMMAGENE", "MGI", "DO", "WBP", "WBBT", "ORPHA"),
+  webgestalt      = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "PANTHER Pathways", "DISGENET", "OMIM", "GLAD4U_DISEASE",
+                      "GLAD4U_DRUG", "HP"),
+  panther         = c("GO:BP", "GO:MF", "GO:CC", "REAC", "GOSLIM:BP", "GOSLIM:MF", "GOSLIM:CC", "PANTHER Pathways", "PANTHERPC"),
+  genecodis       = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "PANTHER Pathways", "HP", "OMIM", "MGI", "BioPlanet",
+                      "PharmGKB", "LINCS", "CollecTRI", "MIRNA"),
+  clusterprofiler = c("GO:BP", "GO:MF", "GO:CC", "KEGG", "REAC", "WP", "HP", "TF", "MIRNA", "HALLMARK", "BIOCARTA", "PID",
+                      "CELLTYPE", "IMMUNESIGDB", "ONCOGENIC", "POSITIONAL", "CGP", "CP", "KEGG_MEDICUS", "MIR_LEGACY",
+                      "TFT_LEGACY", "3CA", "CGN", "CM", "VAX", "CPS"),
   reactome        = "REAC")
 FLAME_BG_TOOLS <- c("gprofiler", "string", "webgestalt", "panther", "genecodis", "clusterprofiler")   # tools that take a background list
 FLAME_MAXIDS   <- c(string = 500, panther = 3000)                                                      # per-tool limit of list size
